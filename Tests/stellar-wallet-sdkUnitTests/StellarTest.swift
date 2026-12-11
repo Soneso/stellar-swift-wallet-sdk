@@ -770,6 +770,34 @@ final class StellarTest: XCTestCase {
         XCTAssertEqual(1, submitMock.postCount)
     }
 
+    func testSubmitTransactionWithUnboundedLedgerMaximumSucceeds() async throws {
+        let tx = try (await sourceTxBuilder())
+            .transfer(destinationAddress: destinationKp.address, assetId: NativeAssetId(), amount: Decimal(1))
+            .build()
+        let preconditionsJson = try addLedgerBoundsWithoutMaximum(tx)
+        wallet.stellar.sign(tx: tx, keyPair: sourceKp)
+
+        let submitMock = StellarUnitSubmitSuccessMock(envelopeXdr: nil,
+                                                      sourceAccountId: sourceKp.address,
+                                                      preconditionsJson: preconditionsJson)
+        defer { ServerMock.remove(mock: submitMock.requestMock()) }
+
+        let result = try await wallet.stellar.submitTransaction(signedTransaction: tx)
+        XCTAssertTrue(result)
+        XCTAssertEqual(1, submitMock.postCount)
+    }
+
+    /// Sets ledger bounds without a maximum on the built transaction, keeping its time bounds, and
+    /// returns the `preconditions` object Horizon sends for it: Horizon omits an unbounded `max_ledger`.
+    private func addLedgerBoundsWithoutMaximum(_ tx: stellarsdk.Transaction) throws -> String {
+        let timeBounds = try XCTUnwrap(tx.preconditions?.timeBounds)
+        tx.setPreconditions(preconditions: TransactionPreconditions(ledgerBounds: LedgerBounds(minLedger: 1, maxLedger: 0),
+                                                                    timeBounds: timeBounds))
+        return """
+        {"timebounds": {"min_time": "\(timeBounds.minTime)", "max_time": "\(timeBounds.maxTime)"}, "ledgerbounds": {"min_ledger": 1}}
+        """
+    }
+
     /// Asserts that the wallet reported a SEP-29 memo-required destination for the given account.
     private func assertMemoRequiredError(_ error: Error,
                                          accountId: String,
@@ -948,6 +976,26 @@ final class StellarTest: XCTestCase {
         wallet.stellar.sign(feeBumpTx: feeBump, keyPair: feeAccount)
 
         let submitMock = StellarUnitSubmitSuccessMock(envelopeXdr: nil, sourceAccountId: feeAccount.address)
+        defer { ServerMock.remove(mock: submitMock.requestMock()) }
+
+        let result = try await wallet.stellar.submitTransaction(signedFeeBumpTransaction: feeBump)
+        XCTAssertTrue(result)
+        XCTAssertEqual(1, submitMock.postCount)
+    }
+
+    func testSubmitFeeBumpTransactionWithUnboundedLedgerMaximumSucceeds() async throws {
+        let inner = try (await sourceTxBuilder())
+            .transfer(destinationAddress: destinationKp.address, assetId: NativeAssetId(), amount: Decimal(1))
+            .build()
+        let preconditionsJson = try addLedgerBoundsWithoutMaximum(inner)
+        wallet.stellar.sign(tx: inner, keyPair: sourceKp)
+        let feeAccount = wallet.stellar.account.createKeyPair()
+        let feeBump = try wallet.stellar.makeFeeBump(feeAddress: feeAccount, transaction: inner, baseFee: 200)
+        wallet.stellar.sign(feeBumpTx: feeBump, keyPair: feeAccount)
+
+        let submitMock = StellarUnitSubmitSuccessMock(envelopeXdr: nil,
+                                                      sourceAccountId: feeAccount.address,
+                                                      preconditionsJson: preconditionsJson)
         defer { ServerMock.remove(mock: submitMock.requestMock()) }
 
         let result = try await wallet.stellar.submitTransaction(signedFeeBumpTransaction: feeBump)
@@ -1611,6 +1659,8 @@ class StellarUnitHorizonNotFoundMock: ResponsesMock {
 class StellarUnitSubmitSuccessMock: ResponsesMock {
     let envelopeXdr: String?
     let sourceAccountId: String
+    /// Horizon `preconditions` object of the response, omitted when nil.
+    let preconditionsJson: String?
     private var sharedMock: RequestMock?
     /// Number of POST /transactions requests this mock has served.
     private(set) var postCount = 0
@@ -1618,9 +1668,10 @@ class StellarUnitSubmitSuccessMock: ResponsesMock {
     /// txSUCCESS TransactionResult (fee_charged 100, one op_inner payment success).
     static let resultXdr = "AAAAAAAAAGQAAAAAAAAAAQAAAAAAAAABAAAAAAAAAAA="
 
-    init(envelopeXdr: String?, sourceAccountId: String) {
+    init(envelopeXdr: String?, sourceAccountId: String, preconditionsJson: String? = nil) {
         self.envelopeXdr = envelopeXdr
         self.sourceAccountId = sourceAccountId
+        self.preconditionsJson = preconditionsJson
         super.init()
     }
 
@@ -1656,8 +1707,10 @@ class StellarUnitSubmitSuccessMock: ResponsesMock {
     }
 
     private func submitJson(envelope: String) -> String {
+        let preconditions = preconditionsJson.map { "\"preconditions\": \($0)," } ?? ""
         return """
         {
+          \(preconditions)
           "_links": {
             "self": { "href": "https://\(StellarTest.horizonHost)/transactions/abc" },
             "account": { "href": "https://\(StellarTest.horizonHost)/accounts/\(sourceAccountId)" },
@@ -1681,6 +1734,7 @@ class StellarUnitSubmitSuccessMock: ResponsesMock {
           "operation_count": 1,
           "envelope_xdr": "\(envelope)",
           "result_xdr": "\(StellarUnitSubmitSuccessMock.resultXdr)",
+          "fee_meta_xdr": "AAAAAA==",
           "memo_type": "none",
           "signatures": []
         }

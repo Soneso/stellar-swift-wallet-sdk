@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.11 - 2026-12-11
+
+### Changed
+- The wallet depends on `stellar-ios-mac-sdk` 3.18.0. Code that reads Horizon through `Stellar.server` or the errors the wallet rethrows meets its changes: response members whose optionality changed, new response and error members, and corrected decoding and paging.
+
+### Fixed
+- `Stellar.submitTransaction`, for transactions and fee bump transactions, and `submitWithFeeIncreaseAndSignerFunction` return true when the network applied a transaction whose ledger bounds have no maximum. In 0.9.10 with `stellar-ios-mac-sdk` 3.17.0, they threw `HorizonRequestError.parsingResponseFailed` for such a transaction.
+
 ## 0.9.10 - 2026-11-27
 
 ### Changed
