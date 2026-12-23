@@ -2,6 +2,11 @@
 
 [![GitHub release](https://img.shields.io/github/v/release/Soneso/stellar-swift-wallet-sdk)](https://github.com/Soneso/stellar-swift-wallet-sdk/releases) [![Tests](https://github.com/Soneso/stellar-swift-wallet-sdk/actions/workflows/tests.yml/badge.svg)](https://github.com/Soneso/stellar-swift-wallet-sdk/actions/workflows/tests.yml) [![codecov](https://codecov.io/gh/Soneso/stellar-swift-wallet-sdk/branch/main/graph/badge.svg)](https://codecov.io/gh/Soneso/stellar-swift-wallet-sdk) [![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-blue)](https://deepwiki.com/Soneso/stellar-swift-wallet-sdk)
 
+> [!WARNING]
+> **The Stellar Swift Wallet SDK is deprecated and will no longer be maintained after 2027-01-01.** No further releases are planned.
+>
+> Use the [iOS Stellar SDK](https://github.com/Soneso/stellar-ios-mac-sdk) instead. It is the SDK that the wallet SDK is built on, and its [SEP guides](https://github.com/Soneso/stellar-ios-mac-sdk/blob/master/docs/sep/README.md) cover every SEP that the wallet SDK supports. Some helpers of the wallet SDK have no counterpart there, such as watching a deposit or withdrawal for status changes and raising the fee of a transaction that timed out. If your app uses them, implement them in the app.
+
 The Stellar Swift Wallet SDK is a library that allows developers to build wallet applications on the Stellar Network faster. It
 utilizes the classic [iOS Stellar SDK](https://github.com/Soneso/stellar-ios-mac-sdk) to communicate with Stellar Horizon and Anchors.
 
