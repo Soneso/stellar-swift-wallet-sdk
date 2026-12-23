@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.12 - 2026-12-23
+
+### Changed
+- The wallet depends on `stellar-ios-mac-sdk` 3.19.0 and behaves as in 0.9.11. `stellar-ios-mac-sdk` 3.19.0 changes its smart accounts; an app that uses them directly follows the SDK's [migration guide](https://github.com/Soneso/stellar-ios-mac-sdk/blob/3.19.0/docs/migration/3.19.0.md).
+
+### Deprecated
+- The wallet SDK. It will no longer be maintained after 2027-01-01, and no further releases are planned. Use `stellar-ios-mac-sdk`, on which it is built.
+
 ## 0.9.11 - 2026-12-11
 
 ### Changed
